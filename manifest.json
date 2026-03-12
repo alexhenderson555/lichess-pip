@@ -1,0 +1,16 @@
+{
+  "manifest_version": 3,
+  "name": "Lichess PiP",
+  "version": "1.0.0",
+  "description": "Play Lichess games in a Picture-in-Picture floating window — board and clocks only",
+  "content_scripts": [
+    {
+      "matches": [
+        "https://lichess.org/*"
+      ],
+      "js": ["content.js"],
+      "world": "MAIN",
+      "run_at": "document_idle"
+    }
+  ]
+}
