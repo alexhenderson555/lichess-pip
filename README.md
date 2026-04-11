@@ -1,13 +1,25 @@
-# Lichess PiP (Chrome extension)
+# Lichess PiP (расширение Chrome)
 
-Runs Lichess games in a **Picture-in-Picture** floating window (board and clocks). Content script runs on `https://lichess.org/*`.
+## Что делает продукт
 
-## Load unpacked
+Запускает партию на **lichess.org** в отдельном окне **Picture-in-Picture**: доска и часы в плавающем окне поверх других приложений. Content script работает на `https://lichess.org/*`.
 
-1. Open `chrome://extensions/`.
-2. Enable **Developer mode**.
-3. **Load unpacked** → select this folder (`lichess-pip`).
+## Преимущества
 
-## Notes
+- Не нужно держать вкладку на переднем плане во время игры.
+- Ошибки показываются коротким **toast** на странице, без блокирующих `alert()`.
 
-- PiP support depends on Chrome and the page; if something breaks after a Lichess update, check `content.js` selectors.
+## Установка
+
+1. Откройте `chrome://extensions/`.
+2. Включите **Режим разработчика**.
+3. **Загрузить распакованное расширение** → папка `lichess-pip`.
+
+## Траблшутинг
+
+| Проблема | Что проверить |
+|----------|----------------|
+| PiP не открывается | Версия Chrome, поддержка PiP; не заблокирован ли PiP политикой. |
+| После обновления Lichess нет доски | Селекторы в `content.js` могли устареть — сравнить с текущей вёрсткой Lichess. |
+| Расширение «не активно» на сайте | URL должен быть именно `https://lichess.org/...`. |
+| Чёрный экран в PiP | Попробовать снова с открытой партией; перезагрузить вкладку. |

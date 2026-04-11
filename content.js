@@ -11,6 +11,21 @@
 
   const $ = (sel, root) => (root || document).querySelector(sel);
 
+  function showToast(msg, isError) {
+    const d = document.createElement('div');
+    d.textContent = msg;
+    d.setAttribute('style', [
+      'position:fixed', 'bottom:20px', 'left:50%', 'transform:translateX(-50%)',
+      'z-index:2147483647', 'max-width:min(420px,92vw)', 'padding:10px 14px',
+      'border-radius:8px', 'font:13px/1.4 system-ui,sans-serif',
+      'box-shadow:0 4px 16px rgba(0,0,0,.45)',
+      'background:' + (isError ? '#8b2e2e' : '#2d2d2d'),
+      'color:#f5f5f5',
+    ].join(';'));
+    document.body.appendChild(d);
+    setTimeout(() => { try { d.remove(); } catch (_) {} }, 5500);
+  }
+
   // ── Init ──────────────────────────────────────────────────────
 
   function init() {
@@ -89,10 +104,13 @@
     }
 
     const wrap = $('.round__app cg-wrap') || $('.round__app .cg-wrap') || $('cg-wrap');
-    if (!wrap) { alert('No chess board found.'); return; }
+    if (!wrap) {
+      showToast('No chess board found on this page.', true);
+      return;
+    }
 
     if (!('documentPictureInPicture' in window)) {
-      alert('Document Picture-in-Picture API is not available.\nUse Chrome or Edge 116+.');
+      showToast('Document Picture-in-Picture is not available. Use Chrome or Edge 116+.', true);
       return;
     }
 
