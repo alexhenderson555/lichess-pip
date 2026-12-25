@@ -1,16 +1,18 @@
 {
   "manifest_version": 3,
   "name": "Lichess PiP",
-  "version": "1.1.0",
-  "description": "Play Lichess games in a Picture-in-Picture floating window — board and clocks only",
+  "version": "2.0.0",
+  "description": "Play Lichess games in a smooth Picture-in-Picture floating window over YouTube and other apps",
   "content_scripts": [
     {
       "matches": [
         "https://lichess.org/*"
       ],
-      "js": ["content.js"],
+      "js": [
+        "content.js"
+      ],
       "world": "MAIN",
-      "run_at": "document_idle"
+      "run_at": "document_start"
     }
   ]
 }
