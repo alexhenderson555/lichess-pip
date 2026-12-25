@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Lichess PiP",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "Play Lichess games in a smooth Picture-in-Picture floating window over YouTube and other apps",
   "content_scripts": [
     {

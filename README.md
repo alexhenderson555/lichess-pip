@@ -13,7 +13,7 @@
 - **Full board interaction in PiP**: smooth drag-and-drop, click-to-move, premoves, right-click arrows/circles, and in-widget **pawn promotion**.
 - **60 fps in background tabs**: bridges `requestAnimationFrame` and clock timers to the visible PiP window so pieces, animations, and tenth-second clocks never freeze while you watch YouTube.
 - **Unobstructed board**: slim top and bottom bars show opponent name, rating, material diff, ticking clocks (with turn & low-time indicators), and minimal controls (abort / takeback, 2-click draw & resign confirmation, flip board, focus Lichess tab).
-- **Offers & game over**: floating banner for draw/takeback offers and a compact game-over overlay with **Rematch**, **New opponent**, and **Back to tournament** buttons.
+- **Offers & game over**: floating banner for draw/takeback offers and a compact game-over overlay with **Rematch**, **New opponent**, and **Back to tournament** buttons — plus a one-click **Return to PiP** pill and optional browser notification when the next game starts.
 - **Native Lichess theme & remembered size**: automatically matches your Lichess board/piece theme and remembers your preferred widget size.
 - **Hotkey `Alt+P`**: toggle PiP on any Lichess board page (live games, puzzles, analysis, TV).
 
@@ -59,7 +59,7 @@ Per the Chrome **Document Picture-in-Picture** specification, navigating the Lic
 - **Полноценная игра в виджете**: плавный drag-and-drop, ходы кликом, премувы, стрелки правой кнопкой мыши и **выбор фигуры при превращении пешки** прямо внутри PiP.
 - **Без лагов в фоне (60 fps)**: делегирует `requestAnimationFrame` и таймеры часов видимому PiP-окну — доска, анимации и часы (включая десятые доли секунды) не зависают, пока вы смотрите YouTube.
 - **Чистая доска без перекрытий**: тонкие верхняя и нижняя полосы с именем и рейтингом соперника, материальным перевесом, часами (с подсветкой вашего хода и цейтнота) и минимальными кнопками (отмена / возврат хода, ничья и сдача с защитой двойным кликом, переворот доски, переход на вкладку Lichess).
-- **Предложения и финал партии**: аккуратная плашка для входящих предложений ничьей/возврата хода и компактный оверлей результата партии с кнопками «Реванш», «Новый соперник» и «В турнир».
+- **Предложения и финал партии**: аккуратная плашка для входящих предложений ничьей/возврата хода и компактный оверлей результата партии с кнопками «Реванш», «Новый соперник» и «В турнир» — плюс заметная кнопка **«Вернуться в PiP»** и уведомление браузера, когда начинается следующая партия.
 - **Родная тема Lichess и сохранение размера**: подхватывает вашу тему доски и фигур, запоминает удобный размер окна.
 - **Горячая клавиша `Alt+P`**: открыть/закрыть PiP на любой странице с доской (партии, задачи, анализ, TV).
 

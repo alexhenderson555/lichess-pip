@@ -24,7 +24,9 @@
 
   // ── Constants & State ─────────────────────────────────────────
   const STORAGE_SIZE_KEY = 'lp_pip_window_size_v2';
-  const SESSION_REOPEN_KEY = 'lp_reopen_hint';
+  const STORAGE_NOTIF_ASKED_KEY = 'lp_notif_asked_v1';
+  const SESSION_REOPEN_KEY = 'lp_reopen_until_v2';
+  const REOPEN_TTL_MS = 90000;
   const BAR_H = 32;
   const MIN_BOARD = 160;
   const DEFAULT_W = 368;
@@ -45,6 +47,8 @@
   let lastGameOverKey = '';
   let pendingConfirm = null; // { kind: 'draw'|'resign', expiresAt: number }
   let saveSizeTimer = null;
+  let resumePillActive = false;
+  let resumePillTimer = null;
 
   const $ = (sel, root) => (root || document).querySelector(sel);
   const $$ = (sel, root) => Array.from((root || document).querySelectorAll(sel));
@@ -88,13 +92,167 @@
     return null;
   }
 
+  // ── Between-Games Reopen Handoff ──────────────────────────────
+  function markReopenIntent() {
+    try {
+      sessionStorage.setItem(SESSION_REOPEN_KEY, JSON.stringify({
+        until: Date.now() + REOPEN_TTL_MS,
+        fromUrl: window.location.href,
+      }));
+    } catch (_) {}
+  }
+
+  function hasPendingReopenIntent() {
+    try {
+      const raw = sessionStorage.getItem(SESSION_REOPEN_KEY);
+      if (!raw) return false;
+      const parsed = JSON.parse(raw);
+      if (!parsed || !parsed.until || parsed.until <= Date.now()) {
+        sessionStorage.removeItem(SESSION_REOPEN_KEY);
+        return false;
+      }
+      // Never consume on the same game page that created the intent
+      if (parsed.fromUrl && parsed.fromUrl === window.location.href) return false;
+      return true;
+    } catch (_) {
+      try { sessionStorage.removeItem(SESSION_REOPEN_KEY); } catch (__) {}
+      return false;
+    }
+  }
+
+  function clearReopenIntent() {
+    try { sessionStorage.removeItem(SESSION_REOPEN_KEY); } catch (_) {}
+  }
+
+  function maybeRequestNotificationPermission() {
+    try {
+      if (!('Notification' in window)) return;
+      if (Notification.permission !== 'default') return;
+      if (localStorage.getItem(STORAGE_NOTIF_ASKED_KEY) === '1') return;
+      localStorage.setItem(STORAGE_NOTIF_ASKED_KEY, '1');
+      Notification.requestPermission().catch(() => {});
+    } catch (_) {}
+  }
+
+  function notifyNewGameReady() {
+    if (!document.hidden) return;
+    try {
+      if (!('Notification' in window) || Notification.permission !== 'granted') return;
+      const n = new Notification('Lichess PiP — партия началась', {
+        body: 'Нажмите, чтобы вернуться на вкладку и открыть PiP (Alt+P)',
+        tag: 'lichess-pip-ready',
+        renotify: true,
+      });
+      n.onclick = () => {
+        try { window.focus(); } catch (_) {}
+        try { n.close(); } catch (_) {}
+      };
+      const closeOnVisible = () => {
+        if (!document.hidden) {
+          try { n.close(); } catch (_) {}
+          document.removeEventListener('visibilitychange', closeOnVisible);
+        }
+      };
+      document.addEventListener('visibilitychange', closeOnVisible);
+      setTimeout(() => { try { n.close(); } catch (_) {} }, 12000);
+    } catch (_) {}
+  }
+
+  function removeResumePill() {
+    resumePillActive = false;
+    if (resumePillTimer) {
+      clearTimeout(resumePillTimer);
+      resumePillTimer = null;
+    }
+    const pill = $('#lp-resume-pill');
+    if (pill) pill.remove();
+  }
+
+  function injectResumePill(host) {
+    if (!host || $('#lp-resume-pill')) return;
+
+    const pill = document.createElement('div');
+    pill.id = 'lp-resume-pill';
+    pill.setAttribute('style', [
+      'position:absolute', 'top:10px', 'left:50%', 'transform:translateX(-50%)',
+      'z-index:215', 'display:flex', 'align-items:center', 'gap:4px',
+      'padding:4px 6px 4px 10px', 'border-radius:999px',
+      'background:rgba(22,21,18,.92)', 'border:1px solid rgba(98,153,36,.85)',
+      'box-shadow:0 6px 22px rgba(0,0,0,.55)', 'backdrop-filter:blur(6px)',
+      'font:600 13px/1.2 system-ui,-apple-system,sans-serif', 'color:#fff',
+      'white-space:nowrap',
+    ].join(';'));
+
+    const openBtn = document.createElement('button');
+    openBtn.type = 'button';
+    openBtn.innerHTML =
+      '<svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" style="flex:0 0 auto;display:block">' +
+      '<path d="M19 11h-8v6h8v-6zm4 8V4.98C23 3.88 22.1 3 21 3H3c-1.1 0-2 .88-2 1.98V19c0 1.1.9 2 2 2h18c1.1 0 2-.9 2-2zm-2 .02H3V4.97h18v14.05z"/>' +
+      '</svg><span>Вернуться в PiP (Alt+P)</span>';
+    openBtn.setAttribute('style', [
+      'appearance:none', 'border:none', 'background:#629924', 'color:#fff',
+      'border-radius:999px', 'padding:6px 12px', 'cursor:pointer',
+      'display:inline-flex', 'align-items:center', 'gap:6px',
+      'font:inherit', 'transition:filter .15s',
+    ].join(';'));
+    openBtn.addEventListener('mouseenter', () => { openBtn.style.filter = 'brightness(1.12)'; });
+    openBtn.addEventListener('mouseleave', () => { openBtn.style.filter = ''; });
+    openBtn.addEventListener('mousedown', (e) => e.stopPropagation());
+    openBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      removeResumePill();
+      toggle();
+    });
+
+    const closeBtn = document.createElement('button');
+    closeBtn.type = 'button';
+    closeBtn.textContent = '×';
+    closeBtn.title = 'Скрыть';
+    closeBtn.setAttribute('style', [
+      'appearance:none', 'border:none', 'background:transparent', 'color:#aaa',
+      'width:24px', 'height:24px', 'border-radius:50%', 'cursor:pointer',
+      'font-size:16px', 'line-height:1', 'display:inline-flex',
+      'align-items:center', 'justify-content:center', 'padding:0',
+    ].join(';'));
+    closeBtn.addEventListener('mouseenter', () => { closeBtn.style.color = '#fff'; });
+    closeBtn.addEventListener('mouseleave', () => { closeBtn.style.color = '#aaa'; });
+    closeBtn.addEventListener('mousedown', (e) => e.stopPropagation());
+    closeBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      removeResumePill();
+    });
+
+    pill.appendChild(openBtn);
+    pill.appendChild(closeBtn);
+    host.appendChild(pill);
+
+    if (!resumePillTimer) {
+      resumePillTimer = setTimeout(() => { removeResumePill(); }, 30000);
+    }
+  }
+
   // ── Init & Button Injection ───────────────────────────────────
   function init() {
+    let reopenNotified = false;
+
     const tryInject = () => {
       if (pipWin && !pipWin.closed) return;
       const found = findBoardElements();
       if (found && !$('#lp-pip-btn')) {
         injectButton(found.container);
+      }
+      // Trigger seamless resume pill + background notification ONLY once a real game (.round__app) opens
+      if (!reopenNotified && found && $('.round__app') && hasPendingReopenIntent()) {
+        reopenNotified = true;
+        resumePillActive = true;
+        clearReopenIntent();
+        notifyNewGameReady();
+      }
+      // Re-attach pill if Snabbdom hydration replaces .main-board right after initial SSR load
+      if (resumePillActive && found && !$('#lp-resume-pill')) {
+        injectResumePill(found.container);
       }
     };
 
@@ -115,18 +273,6 @@
         toggle();
       }
     });
-
-    // Hint if user navigated to a new game from PiP
-    try {
-      if (sessionStorage.getItem(SESSION_REOPEN_KEY) === '1') {
-        sessionStorage.removeItem(SESSION_REOPEN_KEY);
-        setTimeout(() => {
-          if (findBoardElements() && (!pipWin || pipWin.closed)) {
-            showToast('Новая партия готова — нажмите Alt+P или кнопку PiP на доске');
-          }
-        }, 700);
-      }
-    } catch (_) {}
   }
 
   function injectButton(host) {
@@ -776,7 +922,8 @@
         width: var(---cg-width, 100%) !important;
         height: var(---cg-height, 100%) !important;
       }
-      #lp-pip-btn {
+      #lp-pip-btn,
+      #lp-resume-pill {
         display: none !important;
       }
 
@@ -925,6 +1072,8 @@
     }
 
     const savedSize = loadSavedSize();
+    removeResumePill();
+    clearReopenIntent();
 
     try {
       pipWin = await documentPictureInPicture.requestWindow({
@@ -1085,8 +1234,16 @@
       syncAll();
     }, 100);
 
-    pipWin.addEventListener('pagehide', cleanup, { once: true });
-    window.addEventListener('beforeunload', cleanup, { once: true });
+    const onMainBeforeUnload = () => {
+      // Preserve reopen intent if Lichess navigates automatically (e.g. rematch accepted or arena pairing)
+      if (pipWin && !pipWin.closed) markReopenIntent();
+      cleanup();
+    };
+    pipWin.addEventListener('pagehide', () => {
+      window.removeEventListener('beforeunload', onMainBeforeUnload);
+      cleanup();
+    }, { once: true });
+    window.addEventListener('beforeunload', onMainBeforeUnload, { once: true });
   }
 
   // ── Controls Wiring ───────────────────────────────────────────
@@ -1450,7 +1607,8 @@
             ? 'Отменить реванш'
             : 'Реванш';
         b.addEventListener('click', () => {
-          try { sessionStorage.setItem(SESSION_REOPEN_KEY, '1'); } catch (_) {}
+          markReopenIntent();
+          maybeRequestNotificationPermission();
           const cur = findFollowUpControls()?.rematch;
           if (cur) cur.click();
         });
@@ -1463,7 +1621,8 @@
         b.className = 'lp-go-btn ' + (fu.rematch ? 'secondary' : 'primary');
         b.textContent = 'Новый соперник';
         b.addEventListener('click', () => {
-          try { sessionStorage.setItem(SESSION_REOPEN_KEY, '1'); } catch (_) {}
+          markReopenIntent();
+          maybeRequestNotificationPermission();
           const cur = findFollowUpControls()?.newOpp;
           if (cur) {
             cur.click();
@@ -1479,7 +1638,8 @@
         b.className = 'lp-go-btn primary';
         b.textContent = (fu.tournament.textContent || 'В турнир').trim();
         b.addEventListener('click', () => {
-          try { sessionStorage.setItem(SESSION_REOPEN_KEY, '1'); } catch (_) {}
+          markReopenIntent();
+          maybeRequestNotificationPermission();
           const cur = findFollowUpControls()?.tournament;
           if (cur) {
             cur.click();
